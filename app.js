@@ -219,7 +219,7 @@ function renderUsage(row) {
         entry.model?.variant && entry.model.variant !== "default"
           ? ` · ${escapeHtml(entry.model.variant)}`
           : "";
-      return `<span class="model-chip"><b>${provider}/${id}${variant}</b>${nf.format(
+      return `<span class="model-chip"><b>${provider}/${id}${variant}</b> ${nf.format(
         Number(entry.steps) || 0
       )} Steps</span>`;
     })
