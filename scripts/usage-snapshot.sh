@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Schreibt einen Usage-Snapshot des lokalen OpenCode-Servers nach Supabase.
 # Robust für Cron/Automation: findet den T3-Server-Port selbst.
 set -euo pipefail
