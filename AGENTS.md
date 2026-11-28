@@ -8,6 +8,7 @@ Kurzanleitung für Agenten, die in diesem Repo arbeiten.
 npm test            # node:test, muss grün sein
 npm run check       # Syntax aller JS-Dateien
 npm run dev         # statischer Server auf 127.0.0.1:4174
+npm run build       # baut dist/ für Netlify
 npm run usage       # Snapshot der OpenCode-Session-Metriken (Env nötig)
 ./scripts/usage-snapshot.sh   # dasselbe, findet Port/Passwort selbst (Cron)
 ```
