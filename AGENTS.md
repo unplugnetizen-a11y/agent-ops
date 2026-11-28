@@ -8,7 +8,13 @@ Kurzanleitung für Agenten, die in diesem Repo arbeiten.
 npm test            # node:test, muss grün sein
 npm run check       # Syntax aller JS-Dateien
 npm run dev         # statischer Server auf 127.0.0.1:4174
+npm run usage       # Snapshot der OpenCode-Session-Metriken (Env nötig)
 ```
+
+## PR-Regel
+
+Änderungen laufen über einen Branch + PR, nicht direkt auf `main`.
+Der PR braucht grüne CI (`npm test`, `npm run check`).
 
 ## Struktur
 

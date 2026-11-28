@@ -405,6 +405,67 @@ p {
   white-space: nowrap;
 }
 
+/* usage */
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.usage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.usage-item span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.usage-item strong {
+  font-size: 1.3rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.usage-item small {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.model-chip b {
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* timeline */
 
 .filters {
@@ -575,6 +636,10 @@ select:focus-visible {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .usage-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .hero {
     flex-direction: column;
     align-items: flex-start;
@@ -592,6 +657,10 @@ select:focus-visible {
 
   .kpis {
     grid-template-columns: 1fr;
+  }
+
+  .usage-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .panel {
