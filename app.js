@@ -333,3 +333,11 @@ setLive(false, "verbinde …");
 loadEvents();
 loadUsage();
 subscribe();
+
+// Safety net: auch ohne Realtime-Event regelmäßig nachladen.
+setInterval(() => {
+  if (!document.hidden) {
+    loadEvents();
+    loadUsage();
+  }
+}, 60_000);
