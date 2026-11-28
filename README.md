@@ -54,6 +54,32 @@ GitHub-Events:
 GH_LOGIN=unplugnetizen-a11y node scripts/ingest-github.mjs
 ```
 
+## Metriken (Tokens, Tools, Kosten)
+
+Der lokale OpenCode-Server liefert Session-Statistiken. Ein Snapshot landet in
+`usage_snapshots`; das Dashboard zeigt Tokens, Cache-Reads, Tool-Erfolgsquote,
+Sessions und Kosten.
+
+```bash
+export SUPABASE_URL="https://<ref>.supabase.co"
+export SUPABASE_SERVICE_KEY="$(keys get supabase-service)"
+export OPENCODE_URL="http://127.0.0.1:<port>"
+export OPENCODE_PASSWORD="..."
+
+npm run usage
+```
+
+## PR-Flow
+
+1. Branch anlegen (nie direkt auf `main`)
+2. `npm test` + `npm run check`
+3. PR gegen `main` mit ausgefülltem Template
+4. CI muss grün sein
+5. Merge (Squash) erst danach
+
+Branch Protection ist auf privaten Free-Repos nicht verfügbar – entweder Repo
+öffentlich machen oder GitHub Pro. Bis dahin gilt der Flow per Konvention.
+
 ## Datenmodell
 
 `public.events`

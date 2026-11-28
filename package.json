@@ -6,9 +6,10 @@
   "description": "Live-Cockpit für Agenten-Arbeit: Sessions, Commits, PRs, Deployments.",
   "scripts": {
     "test": "node --test",
-    "check": "node --check app.js && node --check lib/stats.js && node --check scripts/ingest-github.mjs && node --check scripts/ingest-event.mjs",
+    "check": "node --check app.js && node --check lib/stats.js && node --check scripts/ingest-github.mjs && node --check scripts/ingest-event.mjs && node --check scripts/ingest-usage.mjs",
     "dev": "python3 -m http.server 4174",
     "ingest": "node scripts/ingest-github.mjs",
-    "event": "node scripts/ingest-event.mjs"
+    "event": "node scripts/ingest-event.mjs",
+    "usage": "node scripts/ingest-usage.mjs"
   }
 }

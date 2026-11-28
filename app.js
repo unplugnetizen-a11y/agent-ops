@@ -42,6 +42,17 @@ const els = {
   refresh: $("refresh"),
   sourceFilter: $("sourceFilter"),
   statusFilter: $("statusFilter"),
+  usageCaption: $("usageCaption"),
+  uTokens: $("uTokens"),
+  uTokensSub: $("uTokensSub"),
+  uCache: $("uCache"),
+  uTools: $("uTools"),
+  uToolsSub: $("uToolsSub"),
+  uSessions: $("uSessions"),
+  uSessionsSub: $("uSessionsSub"),
+  uCost: $("uCost"),
+  uCostSub: $("uCostSub"),
+  models: $("models"),
 };
 
 function escapeHtml(value) {
@@ -165,6 +176,67 @@ function renderTimeline(events) {
     .join("");
 }
 
+const nf = new Intl.NumberFormat("de-DE");
+const compactFmt = new Intl.NumberFormat("de-DE", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const moneyFmt = new Intl.NumberFormat("de-DE", { style: "currency", currency: "USD" });
+
+function renderUsage(row) {
+  if (!row) {
+    els.usageCaption.textContent = "noch keine Messung";
+    return;
+  }
+
+  const input = Number(row.input_tokens) || 0;
+  const output = Number(row.output_tokens) || 0;
+  const cache = Number(row.cache_read_tokens) || 0;
+  const calls = Number(row.tool_calls) || 0;
+  const failed = Number(row.tool_failed) || 0;
+  const cost = Number(row.cost_usd) || 0;
+  const rate = calls > 0 ? Math.round(((calls - failed) / calls) * 100) : null;
+
+  els.uTokens.textContent = compactFmt.format(input + output);
+  els.uTokensSub.textContent = `${compactFmt.format(input)} in · ${compactFmt.format(output)} out`;
+  els.uCache.textContent = compactFmt.format(cache);
+  els.uTools.textContent = rate === null ? "–" : `${rate} %`;
+  els.uToolsSub.textContent = `${nf.format(calls)} Aufrufe · ${nf.format(failed)} Fehler`;
+  els.uSessions.textContent = nf.format(Number(row.sessions) || 0);
+  els.uSessionsSub.textContent = `${nf.format(Number(row.steps) || 0)} Steps · ${nf.format(
+    Number(row.prompts) || 0
+  )} Prompts`;
+  els.uCost.textContent = moneyFmt.format(cost);
+  els.uCostSub.textContent = cost === 0 ? "Plan / keine Kosten" : "USD";
+  els.usageCaption.textContent = `Snapshot ${relativeTime(row.captured_at)}`;
+
+  const models = Array.isArray(row.models) ? row.models.slice(0, 4) : [];
+  els.models.innerHTML = models
+    .map((entry) => {
+      const provider = escapeHtml(entry.model?.providerID ?? "?");
+      const id = escapeHtml(entry.model?.id ?? "?");
+      return `<span class="model-chip"><b>${provider}/${id}</b>${nf.format(
+        Number(entry.steps) || 0
+      )} Steps</span>`;
+    })
+    .join("");
+}
+
+async function loadUsage() {
+  const { data, error } = await supabase
+    .from("usage_snapshots")
+    .select("*")
+    .order("captured_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+  renderUsage(data);
+}
+
 function render() {
   const events = visibleEvents();
   renderKpis(events);
@@ -210,6 +282,13 @@ function subscribe() {
         render();
       }
     )
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "usage_snapshots" },
+      (payload) => {
+        if (payload.new) renderUsage(payload.new);
+      }
+    )
     .subscribe((status) => {
       if (status === "SUBSCRIBED") {
         setLive(true, "live");
@@ -243,8 +322,10 @@ els.statusFilter.addEventListener("change", () => {
 
 els.refresh.addEventListener("click", () => {
   loadEvents();
+  loadUsage();
 });
 
 setLive(false, "verbinde …");
 loadEvents();
+loadUsage();
 subscribe();
