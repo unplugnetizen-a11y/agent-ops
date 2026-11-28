@@ -105,8 +105,21 @@ GitHub Free diese Regeln erlaubt.
 
 ## Deployment
 
-Netlify veröffentlicht das Repo-Verzeichnis direkt (`netlify.toml`, kein Build).
-Secrets für die Ingestion liegen in GitHub Actions:
+Ein Merge auf `main` löst automatisch den Workflow **Deploy** aus:
+`npm run build` erzeugt `dist/`, danach deployt die Netlify CLI nach Production.
+
+Benötigte GitHub-Secrets:
+
+- `NETLIFY_AUTH_TOKEN`
+- `NETLIFY_SITE_ID`
+
+Manuell (falls nötig):
+```bash
+npm run build
+netlify deploy --dir=dist --prod
+```
+
+Für die Ingestion zusätzlich als GitHub-Secrets:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_KEY` (niemals im Frontend)
