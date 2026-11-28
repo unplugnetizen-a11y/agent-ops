@@ -13,8 +13,8 @@ npm run usage       # Snapshot der OpenCode-Session-Metriken (Env nötig)
 
 ## PR-Regel
 
-Änderungen laufen über einen Branch + PR, nicht direkt auf `main`.
-Der PR braucht grüne CI (`npm test`, `npm run check`).
+`main` ist geschützt: Änderungen laufen über einen Branch + PR, nicht direkt
+auf `main`. Der PR braucht grüne CI (`npm test`, `npm run check`).
 
 ## Struktur
 

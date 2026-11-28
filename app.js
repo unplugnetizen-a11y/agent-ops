@@ -215,7 +215,11 @@ function renderUsage(row) {
     .map((entry) => {
       const provider = escapeHtml(entry.model?.providerID ?? "?");
       const id = escapeHtml(entry.model?.id ?? "?");
-      return `<span class="model-chip"><b>${provider}/${id}</b>${nf.format(
+      const variant =
+        entry.model?.variant && entry.model.variant !== "default"
+          ? ` · ${escapeHtml(entry.model.variant)}`
+          : "";
+      return `<span class="model-chip"><b>${provider}/${id}${variant}</b>${nf.format(
         Number(entry.steps) || 0
       )} Steps</span>`;
     })

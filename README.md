@@ -77,8 +77,9 @@ npm run usage
 4. CI muss grün sein
 5. Merge (Squash) erst danach
 
-Branch Protection ist auf privaten Free-Repos nicht verfügbar – entweder Repo
-öffentlich machen oder GitHub Pro. Bis dahin gilt der Flow per Konvention.
+Branch Protection ist aktiv: `main` ist geschützt (PR Pflicht, Check `test`
+Pflicht, keine Force-Pushes, keine Löschung). Das Repo ist öffentlich, damit
+GitHub Free diese Regeln erlaubt.
 
 ## Datenmodell
 
