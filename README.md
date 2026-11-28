@@ -69,6 +69,10 @@ export OPENCODE_PASSWORD="..."
 npm run usage
 ```
 
+Automatisch: eine T3-Automation ruft `scripts/usage-snapshot.sh` alle 15 Minuten
+auf; die GitHub-Ingestion läuft alle 5 Minuten. Das Frontend lädt zusätzlich
+jede Minute nach, falls Realtime einmal aussetzt.
+
 ## PR-Flow
 
 1. Branch anlegen (nie direkt auf `main`)
