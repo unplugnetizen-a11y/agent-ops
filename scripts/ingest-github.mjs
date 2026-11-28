@@ -104,32 +104,102 @@ function mapEvent(event) {
   }
 }
 
+function mapCommit(commit, repo) {
+  const sha = commit.sha ?? "";
+  const message = (commit.commit?.message ?? "").split("\n")[0].slice(0, 140);
+  return {
+    external_id: `gh-commit:${sha}`,
+    occurred_at: commit.commit?.author?.date ?? commit.commit?.committer?.date ?? new Date().toISOString(),
+    source: "github",
+    type: "commit",
+    repo,
+    title: `${sha.slice(0, 7)} ${message}`.trim(),
+    status: "ok",
+    url: commit.html_url ?? `https://github.com/${repo}/commit/${sha}`,
+    meta: { sha, author: commit.commit?.author?.name ?? null },
+  };
+}
+
+function mapRun(run, repo) {
+  const conclusion = run.conclusion;
+  const status =
+    conclusion === "success"
+      ? "ok"
+      : conclusion === "failure" || conclusion === "timed_out"
+        ? "failed"
+        : run.status === "in_progress"
+          ? "running"
+          : "info";
+  const started = run.run_started_at ? new Date(run.run_started_at) : null;
+  const updated = run.updated_at ? new Date(run.updated_at) : null;
+  const duration = started && updated && run.status === "completed" ? updated - started : null;
+  const isDeploy = /deploy/i.test(run.name ?? "");
+
+  return {
+    external_id: `gh-run:${run.id}`,
+    occurred_at: run.run_started_at ?? run.created_at,
+    source: "github",
+    type: isDeploy ? "deploy" : "test",
+    repo,
+    title: `${run.name ?? "Workflow"} #${run.run_number ?? "?"}: ${conclusion ?? run.status}`,
+    status,
+    duration_ms: duration,
+    url: run.html_url ?? null,
+    meta: { event: run.event, branch: run.head_branch, sha: run.head_sha },
+  };
+}
+
 async function collect() {
   const events = [];
   const userEvents = await github(`/users/${encodeURIComponent(LOGIN)}/events?per_page=100`);
-  events.push(...userEvents);
+  events.push(...userEvents.map(mapEvent));
 
   for (const repo of REPOS) {
     try {
       const repoEvents = await github(`/repos/${repo}/events?per_page=50`);
-      events.push(...repoEvents);
+      events.push(...repoEvents.map(mapEvent));
+    } catch (error) {
+      console.warn(String(error));
+    }
+
+    try {
+      const commits = await github(`/repos/${repo}/commits?per_page=30`);
+      events.push(...commits.map((commit) => mapCommit(commit, repo)));
+    } catch (error) {
+      console.warn(String(error));
+    }
+
+    try {
+      const runs = await github(`/repos/${repo}/actions/runs?per_page=20`);
+      events.push(...(runs.workflow_runs ?? []).map((run) => mapRun(run, repo)));
     } catch (error) {
       console.warn(String(error));
     }
   }
 
   const seen = new Set();
-  return events
-    .filter((event) => {
-      if (!event?.id || seen.has(event.id)) return false;
-      seen.add(event.id);
-      return true;
-    })
-    .map(mapEvent);
+  return events.filter((event) => {
+    if (!event?.external_id || seen.has(event.external_id)) return false;
+    seen.add(event.external_id);
+    return true;
+  });
 }
 
 async function insert(events) {
   if (events.length === 0) return 0;
+
+  const rows = events.map((event) => ({
+    external_id: event.external_id,
+    occurred_at: event.occurred_at,
+    source: event.source,
+    type: event.type,
+    repo: event.repo ?? null,
+    title: event.title,
+    status: event.status,
+    duration_ms: event.duration_ms ?? null,
+    url: event.url ?? null,
+    meta: event.meta ?? {},
+  }));
 
   const response = await fetch(`${SUPABASE_URL}/rest/v1/events?on_conflict=external_id`, {
     method: "POST",
@@ -139,13 +209,13 @@ async function insert(events) {
       "Content-Type": "application/json",
       Prefer: "resolution=ignore-duplicates,return=minimal",
     },
-    body: JSON.stringify(events),
+    body: JSON.stringify(rows),
   });
 
   if (!response.ok) {
     throw new Error(`Supabase insert: HTTP ${response.status} ${await response.text()}`);
   }
-  return events.length;
+  return rows.length;
 }
 
 try {
