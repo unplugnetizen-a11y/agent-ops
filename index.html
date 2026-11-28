@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Ops — was der Agent tut</title>
+  <meta name="description" content="Live-Cockpit für Agenten-Arbeit: Sessions, Commits, PRs, Deployments." />
+  <meta name="theme-color" content="#07080c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2307080c'/%3E%3Ccircle cx='24' cy='32' r='6' fill='%2322d3ee'/%3E%3Ccircle cx='40' cy='32' r='6' fill='%237c5cff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>agent<span class="dim">ops</span><span class="dot">.</span></span>
+      </a>
+      <div class="topbar-meta">
+        <span class="live" id="liveState"><span class="pulse" aria-hidden="true"></span><span id="liveText">verbinde …</span></span>
+        <span class="updated" id="updatedAt">–</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Agentic Coding · Live</p>
+        <h1>Was der Agent<br /><span class="grad">wirklich tut.</span></h1>
+        <p class="lede">
+          Sessions, Commits, Pull Requests und Deployments – ein ehrlicher Blick
+          auf die Arbeit, nicht auf die Absicht.
+        </p>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Zeitraum">
+          <button type="button" data-range="24h" aria-pressed="false">24 h</button>
+          <button type="button" data-range="7d" class="is-active" aria-pressed="true">7 Tage</button>
+          <button type="button" data-range="all" aria-pressed="false">Alles</button>
+        </div>
+        <button class="refresh" id="refresh" type="button" title="Neu laden">↻</button>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Kennzahlen">
+      <article class="kpi">
+        <span class="kpi-label">Events</span>
+        <strong id="kpiTotal">–</strong>
+        <span class="kpi-sub" id="kpiTotalSub">im Zeitraum</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Erfolgsquote</span>
+        <strong id="kpiSuccess">–</strong>
+        <span class="kpi-sub" id="kpiSuccessSub">ok / fehlgeschlagen</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Aktive Repos</span>
+        <strong id="kpiRepos">–</strong>
+        <span class="kpi-sub">verschiedene Repositories</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Letztes Event</span>
+        <strong id="kpiLast">–</strong>
+        <span class="kpi-sub" id="kpiLastSub">–</span>
+      </article>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="panel-head">
+        <h2>Aktivität</h2>
+        <span class="muted" id="chartRange">letzte 7 Tage</span>
+      </div>
+      <div class="chart" id="chart" role="img" aria-label="Events pro Tag"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Timeline</h2>
+        <div class="filters">
+          <select id="sourceFilter" aria-label="Quelle">
+            <option value="all">Alle Quellen</option>
+            <option value="github">GitHub</option>
+            <option value="agent">Agent</option>
+            <option value="deploy">Deploy</option>
+            <option value="system">System</option>
+          </select>
+          <select id="statusFilter" aria-label="Status">
+            <option value="all">Alle Status</option>
+            <option value="ok">OK</option>
+            <option value="running">Läuft</option>
+            <option value="failed">Fehlgeschlagen</option>
+            <option value="info">Info</option>
+          </select>
+        </div>
+      </div>
+
+      <ul class="timeline" id="timeline" aria-live="polite"></ul>
+      <div class="empty" id="empty" hidden>
+        <p>Noch keine Events.</p>
+        <p class="muted">Sobald der Agent arbeitet, erscheint es hier – live.</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Agent Ops · <a href="https://github.com/unplugnetizen-a11y/agent-ops" id="repoLink">Quellcode</a></span>
+      <span class="muted">Supabase · Netlify · GitHub Actions</span>
+    </footer>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

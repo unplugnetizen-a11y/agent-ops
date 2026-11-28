@@ -1,0 +1,87 @@
+# Agent Ops
+
+Ein kleines, ehrliches Cockpit für Agenten-Arbeit: **Sessions, Commits, Pull Requests, Deployments** – live aus Supabase, gehostet auf Netlify.
+
+![Status](https://img.shields.io/badge/status-MVP-c6ff5e)
+
+## Was es zeigt
+
+- Timeline aller Agenten-Events (GitHub, Agent, Deploy, System)
+- KPIs: Events, Erfolgsquote, aktive Repos, letztes Event
+- 7-Tage-Aktivität (ok vs. fehlgeschlagen)
+- Live-Updates via Supabase Realtime
+- Filter nach Quelle, Status und Zeitraum
+
+## Architektur
+
+```
+GitHub API ─┐
+            ├─→ scripts/ingest-*.mjs ─→ Supabase (events) ─→ statisches Frontend (Netlify)
+Agent ──────┘                                   │
+                                                └─→ Realtime → Browser
+```
+
+- **Frontend**: reines HTML/CSS/ESM, kein Build, kein Framework
+- **Daten**: Supabase Postgres, RLS: öffentlich lesbar, Schreiben nur `service_role`
+- **Ingestion**: GitHub Actions (alle 15 Min) + lokales CLI für Agenten-Events
+- **Hosting**: Netlify, statisch
+
+## Lokal starten
+
+```bash
+npm test          # node --test
+npm run check     # Syntaxprüfung
+npm run dev       # http://127.0.0.1:4174
+```
+
+`lib/config.js` enthält URL und **publishable** Key. Das ist beabsichtigt:
+Der Key ist öffentlich und nur durch RLS geschützt. Niemals `service_role`/`secret` dort einsetzen.
+
+## Events schreiben
+
+```bash
+export SUPABASE_URL="https://<ref>.supabase.co"
+export SUPABASE_SERVICE_KEY="$(keys get supabase-service)"
+
+node scripts/ingest-event.mjs \
+  --source agent --type session --title "Agent Ops gebaut" \
+  --repo agent-ops --status ok --duration 540000
+```
+
+GitHub-Events:
+
+```bash
+GH_LOGIN=unplugnetizen-a11y node scripts/ingest-github.mjs
+```
+
+## Datenmodell
+
+`public.events`
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | bigint | PK |
+| `external_id` | text unique | Dedupe (z. B. `gh:123`) |
+| `occurred_at` | timestamptz | wann es passierte |
+| `source` | text | `github`, `agent`, `deploy`, `system` |
+| `type` | text | `commit`, `pr`, `session`, `deploy`, … |
+| `repo` | text | Repository |
+| `title` | text | was passiert ist |
+| `status` | text | `ok`, `running`, `failed`, `info` |
+| `duration_ms` | integer | Dauer, falls bekannt |
+| `url` | text | Link zum Beleg |
+| `meta` | jsonb | Rohdaten |
+
+## Deployment
+
+Netlify veröffentlicht das Repo-Verzeichnis direkt (`netlify.toml`, kein Build).
+Secrets für die Ingestion liegen in GitHub Actions:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_KEY` (niemals im Frontend)
+
+## Grenzen
+
+- Dashboard ist öffentlich lesbar (RLS `select true`); keine Auth im MVP.
+- GitHub-Ingestion liest öffentliche Events; private Repo-Aktivität erscheint nur, wenn sie öffentlich ist.
+- Keine Kosten-/Token-Metriken im MVP.

@@ -1,0 +1,11 @@
+.git
+.github
+supabase
+scripts
+test
+node_modules
+AGENTS.md
+README.md
+package.json
+netlify.toml
+.netlifyignore
