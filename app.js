@@ -140,7 +140,7 @@ function renderTimeline(events) {
       const duration = formatDuration(event.duration_ms);
       const chips = [
         `<span class="chip">${escapeHtml(event.source)}</span>`,
-        event.repo ? `<span class="chip">${escapeHtml(event.repo)}</span>` : "",
+        event.repo ? `<span class="chip">${escapeHtml(event.repo.split("/").pop())}</span>` : "",
         duration ? `<span class="chip">${escapeHtml(duration)}</span>` : "",
       ]
         .filter(Boolean)
