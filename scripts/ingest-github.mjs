@@ -37,9 +37,17 @@ async function github(path) {
   return response.json();
 }
 
+function repoUrlFor(repo) {
+  return repo ? `https://github.com/${repo}` : null;
+}
+
+function prUrl(repo, number) {
+  return repo && number ? `https://github.com/${repo}/pull/${number}` : repoUrlFor(repo);
+}
+
 function mapEvent(event) {
   const repo = event.repo?.name ?? null;
-  const repoUrl = repo ? `https://github.com/${repo}` : null;
+  const repoUrl = repoUrlFor(repo);
   const base = {
     external_id: `gh:${event.id}`,
     occurred_at: event.created_at,
@@ -64,19 +72,39 @@ function mapEvent(event) {
     case "PullRequestEvent": {
       const pull = event.payload?.pull_request;
       const action = event.payload?.action ?? "updated";
-      const merged = Boolean(pull?.merged);
+      const number = pull?.number ?? event.payload?.number ?? null;
+      const merged = Boolean(pull?.merged) || action === "merged";
       return {
         ...base,
         type: "pr",
-        title: `PR #${pull?.number ?? "?"} ${action}: ${pull?.title ?? ""}`.trim(),
+        title: `PR #${number ?? "?"} ${action}${pull?.title ? `: ${pull.title}` : ""}`,
         status: merged ? "ok" : action === "closed" ? "info" : "ok",
-        url: pull?.html_url ?? repoUrl,
+        url: pull?.html_url ?? prUrl(repo, number),
+        meta: { ...base.meta, action, number, merged },
+      };
+    }
+    case "PullRequestReviewEvent": {
+      const pull = event.payload?.pull_request;
+      const number = pull?.number ?? event.payload?.number ?? null;
+      const state = event.payload?.review?.state ?? event.payload?.action ?? "reviewed";
+      return {
+        ...base,
+        type: "pr",
+        title: `Review auf PR #${number ?? "?"}: ${state}`,
+        status: "info",
+        url: prUrl(repo, number),
+        meta: { ...base.meta, action: "reviewed", number, state },
       };
     }
     case "CreateEvent": {
       const kind = event.payload?.ref_type ?? "ref";
       const ref = event.payload?.ref ? ` ${event.payload.ref}` : "";
       return { ...base, type: "repo", title: `${kind}${ref} erstellt`, status: "info" };
+    }
+    case "DeleteEvent": {
+      const kind = event.payload?.ref_type ?? "ref";
+      const ref = event.payload?.ref ? ` ${event.payload.ref}` : "";
+      return { ...base, type: "repo", title: `${kind}${ref} gelöscht`, status: "info" };
     }
     case "ReleaseEvent": {
       const release = event.payload?.release;
@@ -91,17 +119,68 @@ function mapEvent(event) {
     case "IssuesEvent": {
       const issue = event.payload?.issue;
       const action = event.payload?.action ?? "updated";
+      const number = issue?.number ?? null;
       return {
         ...base,
         type: "task",
-        title: `Issue #${issue?.number ?? "?"} ${action}: ${issue?.title ?? ""}`.trim(),
+        title: `Issue #${number ?? "?"} ${action}${issue?.title ? `: ${issue.title}` : ""}`,
         status: action === "closed" ? "ok" : "info",
         url: issue?.html_url ?? repoUrl,
+        meta: { ...base.meta, action, number },
       };
+    }
+    case "IssueCommentEvent": {
+      const issue = event.payload?.issue;
+      const number = issue?.number ?? null;
+      return {
+        ...base,
+        type: "system",
+        title: `Kommentar zu #${number ?? "?"}${issue?.title ? `: ${issue.title}` : ""}`,
+        status: "info",
+        url: issue?.html_url ?? repoUrl,
+        meta: { ...base.meta, action: "commented", number },
+      };
+    }
+    case "PublicEvent": {
+      return { ...base, type: "system", title: `${repo} öffentlich gemacht`, status: "info" };
     }
     default:
       return { ...base, type: "system", title: event.type, status: "info" };
   }
+}
+
+/**
+ * Die öffentliche Events-API liefert bei PullRequestEvents nur Nummer + Action,
+ * aber keinen Titel und keine HTML-URL. Details pro PR (einmal pro Lauf) nachladen.
+ */
+async function enrichPullRequests(rawEvents) {
+  const cache = new Map();
+  for (const event of rawEvents) {
+    if (event.type !== "PullRequestEvent") continue;
+    const repo = event.repo?.name;
+    const number = event.payload?.number ?? event.payload?.pull_request?.number;
+    if (!repo || !number) continue;
+    const key = `${repo}#${number}`;
+    if (!cache.has(key)) {
+      try {
+        const detail = await github(`/repos/${repo}/pulls/${number}`);
+        cache.set(key, {
+          title: detail.title ?? null,
+          html_url: detail.html_url ?? null,
+          merged: Boolean(detail.merged),
+        });
+      } catch (error) {
+        console.warn(`PR ${key}: ${error}`);
+        cache.set(key, null);
+      }
+    }
+    const detail = cache.get(key);
+    if (detail) {
+      event.payload = event.payload ?? {};
+      event.payload.pull_request = { ...(event.payload.pull_request ?? {}), ...detail };
+    }
+  }
+  return rawEvents;
 }
 
 function mapCommit(commit, repo) {
@@ -151,12 +230,16 @@ function mapRun(run, repo) {
 
 async function collect() {
   const events = [];
-  const userEvents = await github(`/users/${encodeURIComponent(LOGIN)}/events?per_page=100`);
+  const userEvents = await enrichPullRequests(
+    await github(`/users/${encodeURIComponent(LOGIN)}/events?per_page=100`)
+  );
   events.push(...userEvents.map(mapEvent));
 
   for (const repo of REPOS) {
     try {
-      const repoEvents = await github(`/repos/${repo}/events?per_page=50`);
+      const repoEvents = await enrichPullRequests(
+        await github(`/repos/${repo}/events?per_page=50`)
+      );
       events.push(...repoEvents.map(mapEvent));
     } catch (error) {
       console.warn(String(error));
