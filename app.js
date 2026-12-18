@@ -2,15 +2,21 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./lib/config.js";
 import {
   CATEGORIES,
-  sinceFor,
+  KINDS,
+  rangeBounds,
   filterEvents,
   summarize,
   activitySeries,
   breakdownByCategory,
+  kindCounts,
+  percentDelta,
   prInsights,
+  mergedPullRequests,
   issueInsights,
   ciInsights,
+  ciWorkflows,
   repoInsights,
+  activityHeatmap,
   groupEventsByDay,
   formatDuration,
   relativeTime,
@@ -23,27 +29,34 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 
 const PAGE_SIZE = 1000;
+const MAX_MERGES = 6;
 
 const state = {
   events: [],
   range: "7d",
+  repo: "all",
+  kind: "all",
   source: "all",
   status: "all",
-  repo: "all",
   query: "",
   online: false,
+  loaded: false,
 };
 
 const $ = (id) => document.getElementById(id);
 const els = {
   kpiTotal: $("kpiTotal"),
   kpiTotalSub: $("kpiTotalSub"),
+  kpiTotalTrend: $("kpiTotalTrend"),
   kpiCommits: $("kpiCommits"),
   kpiCommitsSub: $("kpiCommitsSub"),
+  kpiCommitsTrend: $("kpiCommitsTrend"),
   kpiPrs: $("kpiPrs"),
   kpiPrsSub: $("kpiPrsSub"),
+  kpiPrsTrend: $("kpiPrsTrend"),
   kpiCi: $("kpiCi"),
   kpiCiSub: $("kpiCiSub"),
+  kpiCiTrend: $("kpiCiTrend"),
   kpiRepos: $("kpiRepos"),
   kpiReposSub: $("kpiReposSub"),
   kpiLast: $("kpiLast"),
@@ -52,8 +65,36 @@ const els = {
   chartLegend: $("chartLegend"),
   chart: $("chart"),
   chartSummary: $("chartSummary"),
-  timeline: $("timeline"),
+  prRate: $("prRate"),
+  prRateTrend: $("prRateTrend"),
+  prMeter: $("prMeter"),
+  prCaption: $("prCaption"),
+  prOpened: $("prOpened"),
+  prMerged: $("prMerged"),
+  prOpen: $("prOpen"),
+  prMedian: $("prMedian"),
+  prMedianTrend: $("prMedianTrend"),
+  prExtra: $("prExtra"),
+  issueRate: $("issueRate"),
+  issueMeter: $("issueMeter"),
+  issueCaption: $("issueCaption"),
+  issueOpened: $("issueOpened"),
+  issueClosed: $("issueClosed"),
+  issueOpen: $("issueOpen"),
+  issueResolved: $("issueResolved"),
+  mergesCaption: $("mergesCaption"),
+  merges: $("merges"),
+  heatmap: $("heatmap"),
+  heatSummary: $("heatSummary"),
+  ciCaption: $("ciCaption"),
+  ciSummary: $("ciSummary"),
+  workflows: $("workflows"),
+  breakdown: $("breakdown"),
+  repos: $("repos"),
+  timelinePanel: $("timelinePanel"),
+  timelineTitle: $("timelineTitle"),
   timelineCount: $("timelineCount"),
+  timeline: $("timeline"),
   empty: $("empty"),
   liveState: $("liveState"),
   liveText: $("liveText"),
@@ -63,6 +104,8 @@ const els = {
   sourceFilter: $("sourceFilter"),
   statusFilter: $("statusFilter"),
   searchFilter: $("searchFilter"),
+  kindChips: $("kindChips"),
+  filterReset: $("filterReset"),
   usageCaption: $("usageCaption"),
   uTokens: $("uTokens"),
   uTokensSub: $("uTokensSub"),
@@ -75,22 +118,6 @@ const els = {
   uCost: $("uCost"),
   uCostSub: $("uCostSub"),
   models: $("models"),
-  prRate: $("prRate"),
-  prMeter: $("prMeter"),
-  prCaption: $("prCaption"),
-  prOpened: $("prOpened"),
-  prMerged: $("prMerged"),
-  prOpen: $("prOpen"),
-  prMedian: $("prMedian"),
-  issueRate: $("issueRate"),
-  issueMeter: $("issueMeter"),
-  issueCaption: $("issueCaption"),
-  issueOpened: $("issueOpened"),
-  issueClosed: $("issueClosed"),
-  issueOpen: $("issueOpen"),
-  issueResolved: $("issueResolved"),
-  breakdown: $("breakdown"),
-  repos: $("repos"),
 };
 
 const nf = new Intl.NumberFormat("de-DE");
@@ -139,18 +166,63 @@ function setLive(online, text) {
   els.liveText.textContent = text;
 }
 
-function visibleEvents() {
-  return filterEvents(state.events, {
-    source: state.source,
-    status: state.status,
-    repo: state.repo,
-    query: state.query,
-    since: sinceFor(state.range),
-  });
+/* ------------------------------------------------------------------ */
+/* Trends                                                              */
+/* ------------------------------------------------------------------ */
+
+function renderTrend(
+  el,
+  { current = null, previous = null, hasPrevious = true, mode = "percent", good = "up", previousText = "" } = {}
+) {
+  if (!el) return;
+  el.className = "trend";
+  el.textContent = "";
+  el.removeAttribute("title");
+  if (!hasPrevious || previous === null || previous === undefined) return;
+
+  if (mode === "pp") {
+    if (current === null || current === undefined) return;
+    const diff = current - previous;
+    if (diff === 0) {
+      el.textContent = "±0 pp";
+      el.classList.add("is-flat");
+    } else {
+      const up = diff > 0;
+      el.textContent = `${up ? "▲" : "▼"} ${Math.abs(diff)} pp`;
+      el.classList.add((up ? "up" : "down") === good ? "is-good" : "is-bad");
+    }
+    el.title = `Vorperiode: ${previous} %`;
+    return;
+  }
+
+  if (previous === 0) {
+    if (current > 0) {
+      el.textContent = "neu";
+      el.classList.add("is-new");
+      el.title = "Vorperiode: 0";
+    }
+    return;
+  }
+
+  const delta = percentDelta(current, previous);
+  if (delta === null) return;
+  if (delta === 0) {
+    el.textContent = "±0 %";
+    el.classList.add("is-flat");
+  } else {
+    const up = delta > 0;
+    const magnitude = Math.abs(delta) > 999 ? ">999" : String(Math.abs(delta));
+    el.textContent = `${up ? "▲" : "▼"} ${magnitude} %`;
+    el.classList.add((up ? "up" : "down") === good ? "is-good" : "is-bad");
+  }
+  el.title = `Vorperiode: ${previousText || nf.format(previous)}`;
+  if (Math.abs(delta) > 999) {
+    el.title = `${el.title} · Änderung > 999 %`;
+  }
 }
 
 /* ------------------------------------------------------------------ */
-/* Rendering                                                           */
+/* Rendering: KPIs, Chart                                              */
 /* ------------------------------------------------------------------ */
 
 function renderLegend() {
@@ -160,8 +232,11 @@ function renderLegend() {
   ).join("");
 }
 
-function renderKpis(events) {
-  const stats = summarize(events);
+function renderKpis({ scope, previous, pr, prPrev, ci, ciPrev, hasPrevious }) {
+  const stats = summarize(scope);
+  const commits = scope.filter((event) => event.type === "commit").length;
+  const prevCommits = previous ? previous.filter((event) => event.type === "commit").length : 0;
+
   els.kpiTotal.textContent = nf.format(stats.total);
   els.kpiTotalSub.textContent =
     state.range === "24h"
@@ -169,14 +244,24 @@ function renderKpis(events) {
       : state.range === "7d"
         ? "letzte 7 Tage"
         : "gesamter Zeitraum";
+  renderTrend(els.kpiTotalTrend, {
+    current: stats.total,
+    previous: hasPrevious ? previous.length : null,
+    hasPrevious,
+    previousText: plural(previous ? previous.length : 0, "Event", "Events"),
+  });
 
-  const commits = events.filter((event) => event.type === "commit").length;
   els.kpiCommits.textContent = nf.format(commits);
   els.kpiCommitsSub.textContent = stats.total
     ? `${Math.round((commits / stats.total) * 100)} % aller Events`
     : "keine Commits";
+  renderTrend(els.kpiCommitsTrend, {
+    current: commits,
+    previous: hasPrevious ? prevCommits : null,
+    hasPrevious,
+    previousText: plural(prevCommits, "Commit", "Commits"),
+  });
 
-  const pr = prInsights(events);
   els.kpiPrs.textContent = nf.format(pr.merged);
   if (pr.opened === 0 && pr.merged === 0) {
     els.kpiPrsSub.textContent = "keine PRs";
@@ -185,17 +270,29 @@ function renderKpis(events) {
   } else {
     els.kpiPrsSub.textContent = `${nf.format(pr.opened)} geöffnet · ${pr.mergeRate} % gemergt`;
   }
+  renderTrend(els.kpiPrsTrend, {
+    current: pr.merged,
+    previous: hasPrevious ? prPrev.merged : null,
+    hasPrevious,
+    previousText: plural(prPrev ? prPrev.merged : 0, "Merge", "Merges"),
+  });
 
-  const ci = ciInsights(events);
   els.kpiCi.textContent = ci.successRate === null ? "–" : `${ci.successRate} %`;
   els.kpiCiSub.textContent = ci.runs
     ? `${nf.format(ci.ok)} ok · ${nf.format(ci.failed)} fehlgeschlagen${
         ci.medianDurationMs !== null ? ` · Median ${formatDuration(ci.medianDurationMs)}` : ""
       }`
     : "keine Läufe";
+  renderTrend(els.kpiCiTrend, {
+    current: ci.successRate,
+    previous: hasPrevious && ciPrev ? ciPrev.successRate : null,
+    hasPrevious,
+    mode: "pp",
+    good: "up",
+  });
 
   els.kpiRepos.textContent = nf.format(stats.repos);
-  const repos = repoInsights(events);
+  const repos = repoInsights(scope);
   els.kpiReposSub.textContent = repos.length
     ? `Top: ${shortRepo(repos[0].repo)} · ${plural(repos[0].total, "Event", "Events")}`
     : "verschiedene Repositories";
@@ -203,10 +300,12 @@ function renderKpis(events) {
   if (stats.lastEvent) {
     els.kpiLast.textContent = relativeTime(stats.lastEvent.occurred_at);
     els.kpiLastSub.textContent = stats.lastEvent.title;
+    els.kpiLastSub.title = `${formatAbsolute(stats.lastEvent.occurred_at)} · ${stats.lastEvent.title}`;
     els.kpiLast.title = formatAbsolute(stats.lastEvent.occurred_at);
   } else {
     els.kpiLast.textContent = "–";
     els.kpiLastSub.textContent = "noch nichts passiert";
+    els.kpiLastSub.title = "";
     els.kpiLast.title = "";
   }
 }
@@ -297,16 +396,33 @@ function renderChart(events) {
   )} · ${activeLabel}`;
 }
 
-function renderFlow(events) {
-  const pr = prInsights(events);
+/* ------------------------------------------------------------------ */
+/* Rendering: Insights                                                 */
+/* ------------------------------------------------------------------ */
+
+function renderFlow({ pr, prPrev, issues, hasPrevious }) {
   els.prOpened.textContent = nf.format(pr.opened);
   els.prMerged.textContent = nf.format(pr.merged);
   els.prOpen.textContent = nf.format(pr.open);
   els.prRate.textContent = pr.mergeRate === null ? "–" : `${pr.mergeRate} %`;
-  els.prMedian.textContent =
-    pr.medianMergeMs === null ? "–" : formatDuration(pr.medianMergeMs);
+  renderTrend(els.prRateTrend, {
+    current: pr.mergeRate,
+    previous: hasPrevious && prPrev ? prPrev.mergeRate : null,
+    hasPrevious,
+    mode: "pp",
+    good: "up",
+  });
+  els.prMedian.textContent = pr.medianMergeMs === null ? "–" : formatDuration(pr.medianMergeMs);
   els.prMedian.title =
     pr.avgMergeMs === null ? "" : `Ø ${formatDuration(pr.avgMergeMs)} aus ${pr.pairs} Paaren`;
+  renderTrend(els.prMedianTrend, {
+    current: pr.medianMergeMs,
+    previous: hasPrevious && prPrev ? prPrev.medianMergeMs : null,
+    hasPrevious,
+    mode: "percent",
+    good: "down",
+    previousText: prPrev ? formatDuration(prPrev.medianMergeMs) || "–" : "–",
+  });
   els.prMeter.style.width = `${pr.mergeRate === null ? 0 : pr.mergeRate}%`;
   els.prCaption.textContent =
     pr.opened === 0
@@ -314,8 +430,12 @@ function renderFlow(events) {
       : `${nf.format(pr.resolved)} von ${nf.format(pr.opened)} geöffneten PRs gemergt${
           pr.pairs ? ` · ${plural(pr.pairs, "Paar", "Paare")} mit Zeitmessung` : ""
         }`;
+  els.prExtra.textContent = pr.pairs
+    ? `Ø ${formatDuration(pr.avgMergeMs)} · P90 ${formatDuration(
+        pr.p90MergeMs
+      )} · Schnellster ${formatDuration(pr.fastestMergeMs)}`
+    : "noch keine Paare mit Zeitmessung";
 
-  const issues = issueInsights(events);
   els.issueOpened.textContent = nf.format(issues.opened);
   els.issueClosed.textContent = nf.format(issues.closed);
   els.issueOpen.textContent = nf.format(issues.open);
@@ -333,6 +453,147 @@ function renderFlow(events) {
             ? ` · ${plural(extraClosures, "weitere Schließung", "weitere Schließungen")}`
             : ""
         }`;
+}
+
+function renderMerges(repoEvents, bounds) {
+  const merges = mergedPullRequests(repoEvents, bounds);
+  if (merges.length === 0) {
+    els.mergesCaption.textContent = "";
+    els.merges.innerHTML = `<p class="muted merges-empty">Keine Merges im Zeitraum.</p>`;
+    return;
+  }
+  els.mergesCaption.textContent =
+    merges.length <= MAX_MERGES
+      ? plural(merges.length, "Merge", "Merges")
+      : `${MAX_MERGES} von ${plural(merges.length, "Merge", "Merges")}`;
+
+  els.merges.innerHTML = merges
+    .slice(0, MAX_MERGES)
+    .map((merge) => {
+      const url = safeUrl(merge.url);
+      const tag = url ? "a" : "div";
+      const attrs = url ? ` href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"` : "";
+      const duration =
+        merge.durationMs === null
+          ? `<span class="merge-duration is-missing" title="Öffnen-Event nicht erfasst">–</span>`
+          : `<span class="merge-duration" title="Zeit von Öffnen bis Merge">${escapeHtml(
+              formatDuration(merge.durationMs)
+            )}</span>`;
+      return `
+        <${tag} class="merge-row"${attrs}>
+          <span class="merge-num">#${merge.number}</span>
+          <span class="merge-main">
+            <span class="merge-title">${escapeHtml(merge.title)}</span>
+            <span class="merge-meta">
+              <span class="chip">${escapeHtml(shortRepo(merge.repo))}</span>
+              <span title="${escapeHtml(formatAbsolute(merge.mergedAt))}">${escapeHtml(
+                relativeTime(merge.mergedAt)
+              )}</span>
+            </span>
+          </span>
+          ${duration}
+        </${tag}>`;
+    })
+    .join("");
+}
+
+function renderHeatmap(events) {
+  const heat = activityHeatmap(events);
+  if (heat.total === 0) {
+    els.heatmap.innerHTML = `<p class="muted heat-empty">Keine Events im Zeitraum.</p>`;
+    els.heatmap.setAttribute("aria-label", "Keine Aktivität im Zeitraum");
+    els.heatSummary.textContent = "";
+    return;
+  }
+
+  let html = `<div class="heat-corner" aria-hidden="true"></div>`;
+  html += heat.slotLabels
+    .map((hour) => `<div class="heat-col-label" aria-hidden="true">${hour}</div>`)
+    .join("");
+  for (const row of heat.rows) {
+    html += `<div class="heat-row-label" aria-hidden="true">${row.label}</div>`;
+    for (const cell of row.cells) {
+      const level =
+        cell.count === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((cell.count / heat.max) * 4)));
+      const label = `${row.label}, ${cell.label} Uhr: ${plural(cell.count, "Event", "Events")}`;
+      html += `<div class="heat-cell level-${level}" title="${escapeHtml(label)}"></div>`;
+    }
+  }
+  els.heatmap.innerHTML = html;
+  els.heatmap.setAttribute(
+    "aria-label",
+    `Aktivität nach Wochentag und Tageszeit. Aktivstes Zeitfenster: ${heat.peak.label} mit ${heat.peak.count} Events.`
+  );
+  els.heatSummary.textContent = `Aktivstes Zeitfenster: ${heat.peak.label} · ${plural(
+    heat.peak.count,
+    "Event",
+    "Events"
+  )} · ${heat.activeWeekdays} von 7 Wochentagen aktiv`;
+}
+
+function renderCi({ ci, scope }) {
+  els.ciCaption.textContent = ci.runs
+    ? `${plural(ci.runs, "Lauf", "Läufe")} · ${plural(ci.deployRuns, "Deploy", "Deploys")}`
+    : "keine Läufe";
+
+  if (ci.runs === 0) {
+    els.ciSummary.innerHTML = `<p class="muted ci-empty">Keine CI- oder Deploy-Läufe im Zeitraum.</p>`;
+    els.workflows.innerHTML = "";
+    return;
+  }
+
+  const rate = ci.successRate === null ? "–" : `${ci.successRate} %`;
+  const median = ci.medianDurationMs === null ? "–" : formatDuration(ci.medianDurationMs);
+  els.ciSummary.innerHTML = `
+    <div class="ci-stat">
+      <span>Läufe</span>
+      <strong>${nf.format(ci.runs)}</strong>
+      <small>${nf.format(ci.ok)} ok · ${nf.format(ci.failed)} Fehler</small>
+    </div>
+    <div class="ci-stat">
+      <span>Erfolgsquote</span>
+      <strong>${rate}</strong>
+      <small>${ci.failed ? plural(ci.failed, "Fehlschlag", "Fehlschläge") : "alles grün"}</small>
+    </div>
+    <div class="ci-stat">
+      <span>Median-Dauer</span>
+      <strong>${median}</strong>
+      <small>pro Lauf</small>
+    </div>
+    <div class="ci-stat">
+      <span>Deploys</span>
+      <strong>${nf.format(ci.deployRuns)}</strong>
+      <small>${
+        ci.deployFailed
+          ? `${nf.format(ci.deployFailed)} fehlgeschlagen`
+          : ci.deployRuns
+            ? "alle erfolgreich"
+            : "keine"
+      }</small>
+    </div>`;
+
+  const workflows = ciWorkflows(scope).slice(0, 6);
+  els.workflows.innerHTML = workflows
+    .map((workflow) => {
+      const rateText = workflow.successRate === null ? "–" : `${workflow.successRate} %`;
+      const meta = [
+        plural(workflow.runs, "Lauf", "Läufe"),
+        rateText,
+        workflow.medianDurationMs !== null
+          ? `Median ${formatDuration(workflow.medianDurationMs)}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const failedClass = workflow.failed ? " has-failures" : "";
+      return `<div class="workflow-row${failedClass}" title="${escapeHtml(
+        `${workflow.name}: ${workflow.ok} ok, ${workflow.failed} fehlgeschlagen`
+      )}">
+        <span class="workflow-name">${escapeHtml(workflow.name)}</span>
+        <span class="workflow-meta">${escapeHtml(meta)}</span>
+      </div>`;
+    })
+    .join("");
 }
 
 function renderBreakdown(events) {
@@ -411,6 +672,10 @@ function renderRepos(events) {
     .join("");
 }
 
+/* ------------------------------------------------------------------ */
+/* Rendering: Timeline                                                 */
+/* ------------------------------------------------------------------ */
+
 function renderEvent(event) {
   const meta = typeMeta(event.type);
   const url = safeUrl(event.url);
@@ -445,13 +710,39 @@ function renderEvent(event) {
     </li>`;
 }
 
-function renderTimeline(events) {
-  const groups = groupEventsByDay(events);
-  const loaded = state.events.length;
+function renderKindChips(counts) {
+  els.kindChips.innerHTML = KINDS.map((kind) => {
+    const active = state.kind === kind.id;
+    return `<button type="button" class="kind-chip${active ? " is-active" : ""}" data-kind="${
+      kind.id
+    }" aria-pressed="${active}">${escapeHtml(kind.label)}<span class="kind-count">${nf.format(
+      counts[kind.id] ?? 0
+    )}</span></button>`;
+  }).join("");
+}
+
+function renderTimeline(scope) {
+  const base = filterEvents(scope, {
+    source: state.source,
+    status: state.status,
+    query: state.query,
+  });
+  renderKindChips(kindCounts(base));
+  const events = filterEvents(base, { kind: state.kind });
+
+  const filtered =
+    state.kind !== "all" ||
+    state.source !== "all" ||
+    state.status !== "all" ||
+    state.query.trim() !== "";
+  els.filterReset.hidden = !filtered;
+
   els.timelineCount.textContent =
-    events.length === loaded
-      ? `${nf.format(events.length)} ${events.length === 1 ? "Event" : "Events"}`
-      : `${nf.format(events.length)} von ${nf.format(loaded)} Events`;
+    events.length === scope.length
+      ? plural(events.length, "Event", "Events")
+      : `${nf.format(events.length)} von ${nf.format(scope.length)} Events`;
+
+  const groups = groupEventsByDay(events);
   els.empty.hidden = groups.length > 0;
   els.timeline.innerHTML = groups
     .map(
@@ -470,13 +761,39 @@ function renderTimeline(events) {
 }
 
 function render() {
-  const events = visibleEvents();
-  renderKpis(events);
-  renderChart(events);
-  renderFlow(events);
-  renderBreakdown(events);
-  renderRepos(events);
-  renderTimeline(events);
+  const now = new Date();
+  const bounds = rangeBounds(state.range, now);
+  const hasPrevious = Boolean(bounds.previous);
+  const repoEvents = filterEvents(state.events, { repo: state.repo });
+  const scope = filterEvents(state.events, {
+    repo: state.repo,
+    since: bounds.since,
+    until: bounds.until,
+  });
+  const previous = hasPrevious
+    ? filterEvents(state.events, {
+        repo: state.repo,
+        since: bounds.previous.since,
+        until: bounds.previous.until,
+      })
+    : null;
+
+  const pr = prInsights(repoEvents, bounds);
+  const prPrev = hasPrevious ? prInsights(repoEvents, bounds.previous) : null;
+  const issues = issueInsights(repoEvents, bounds);
+  const ci = ciInsights(scope);
+  const ciPrev = previous ? ciInsights(previous) : null;
+
+  renderKpis({ scope, previous, pr, prPrev, ci, ciPrev, hasPrevious });
+  renderChart(scope);
+  renderFlow({ pr, prPrev, issues, hasPrevious });
+  renderMerges(repoEvents, bounds);
+  renderHeatmap(scope);
+  renderCi({ ci, scope });
+  renderBreakdown(scope);
+  renderRepos(scope);
+  renderTimeline(scope);
+
   els.updatedAt.textContent = `aktualisiert ${new Date().toLocaleTimeString("de-DE", {
     hour: "2-digit",
     minute: "2-digit",
@@ -572,23 +889,20 @@ async function loadUsage() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Daten laden (alle Seiten, kein 300er-Limit)                         */
+/* Daten laden (alle Events, alle Seiten)                              */
 /* ------------------------------------------------------------------ */
 
-async function fetchAllEvents(since) {
+async function fetchAllEvents() {
   const all = [];
   let from = 0;
   for (;;) {
-    let query = supabase
+    const { data, error } = await supabase
       .from("events")
       .select("id,external_id,occurred_at,source,type,repo,title,status,duration_ms,url,meta")
       .order("occurred_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
 
-    if (since) query = query.gte("occurred_at", since.toISOString());
-
-    const { data, error } = await query;
     if (error) throw error;
     const batch = data ?? [];
     if (batch.length === 0) break;
@@ -602,16 +916,17 @@ let loadToken = 0;
 
 async function loadEvents() {
   const token = ++loadToken;
-  const since = sinceFor(state.range);
   try {
-    const data = await fetchAllEvents(since);
+    const data = await fetchAllEvents();
     if (token !== loadToken) return;
     state.events = data;
+    state.loaded = true;
     renderRepoOptions();
     render();
   } catch (error) {
     if (token !== loadToken) return;
     els.updatedAt.textContent = "Laden fehlgeschlagen";
+    els.timelineCount.textContent = "Laden fehlgeschlagen";
     console.error(error);
   }
 }
@@ -651,14 +966,14 @@ function subscribe() {
 /* ------------------------------------------------------------------ */
 
 document.querySelectorAll(".segmented button").forEach((button) => {
-  button.addEventListener("click", async () => {
+  button.addEventListener("click", () => {
     document.querySelectorAll(".segmented button").forEach((other) => {
       const active = other === button;
       other.classList.toggle("is-active", active);
       other.setAttribute("aria-pressed", String(active));
     });
     state.range = button.dataset.range;
-    await loadEvents();
+    render();
   });
 });
 
@@ -684,6 +999,27 @@ els.searchFilter.addEventListener("input", () => {
   searchTimer = setTimeout(render, 120);
 });
 
+els.kindChips.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-kind]");
+  if (!button) return;
+  state.kind = button.dataset.kind;
+  render();
+});
+
+function resetTimelineFilters() {
+  state.kind = "all";
+  state.source = "all";
+  state.status = "all";
+  state.query = "";
+  els.searchFilter.value = "";
+  els.sourceFilter.value = "all";
+  els.statusFilter.value = "all";
+  clearTimeout(searchTimer);
+  render();
+}
+
+els.filterReset.addEventListener("click", resetTimelineFilters);
+
 els.repos.addEventListener("click", (event) => {
   const row = event.target.closest(".repo-row");
   if (!row) return;
@@ -691,6 +1027,19 @@ els.repos.addEventListener("click", (event) => {
   state.repo = state.repo === repo ? "all" : repo;
   els.repoFilter.value = state.repo;
   render();
+});
+
+document.querySelectorAll(".kpi-action").forEach((card) => {
+  card.addEventListener("click", () => {
+    const kind = card.dataset.kind;
+    state.kind = state.kind === kind ? "all" : kind;
+    render();
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    els.timelinePanel.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  });
 });
 
 els.refresh.addEventListener("click", () => {

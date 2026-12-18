@@ -6,14 +6,22 @@ Ein kleines, ehrliches Cockpit für Agenten-Arbeit: **Sessions, Commits, Pull Re
 
 ## Was es zeigt
 
-- Timeline **aller** Events (paginiert geladen, kein 300er-Limit), tagesweise gruppiert
-- KPIs: Events, Commits, gemergte PRs, CI-Erfolgsquote, aktive Repos, letztes Event
-- Aktivitäts-Chart je Zeitraum (24 h stündlich, 7 Tage täglich, gesamt täglich/wöchentlich),
+- **Scope:** Zeitraum (24 h / 7 Tage / Alles) und Repository (Header-Select oder Klick auf ein Repo)
+  wirken auf das ganze Dashboard; alle Events werden paginiert geladen (kein 300er-Limit)
+- **KPIs mit Trend:** Events, Commits, gemergte PRs, CI-Erfolgsquote, aktive Repos, letztes Event –
+  inkl. Veränderung zur Vorperiode (24 h/7 d); klickbare Karten filtern die Timeline
+- **Aktivitäts-Chart** je Zeitraum (24 h stündlich, 7 Tage täglich, gesamt täglich/wöchentlich),
   gestapelt nach Commits, PRs, Issues, CI & Deploys
-- PR- & Issue-Fluss: geöffnet/gemergt/offen, Merge-Quote, Median-Merge-Dauer
-- Breakdown nach Typ und Repository (Klick auf ein Repo filtert die Timeline)
-- Verbrauch: Tokens, Cache-Quote, Tools, Sessions, Kosten, Modell-Anteile
-- Live-Updates via Supabase Realtime, Suche + Filter nach Repo, Quelle, Status, Zeitraum
+- **PR- & Issue-Fluss:** geöffnet/gemergt/offen, Merge-Quote, Median-Merge-Dauer, Ø, P90 und
+  schnellster Merge – Zeitfenster werden über die volle Historie gepaart
+- **Letzte Merges:** die neuesten gemergten PRs mit Titel, Repo, Merge-Dauer und Link
+- **Wann passiert's?:** Heatmap Wochentag × 3-Stunden-Slot mit aktivstem Zeitfenster
+- **CI & Deploys:** Läufe, Erfolgsquote, Median-Dauer, Deploys und Aufschlüsselung nach Workflow
+- **Nach Typ & Repositories:** Anteile und Kennzahlen pro Repository
+- **Timeline:** tagesweise gruppiert, Quick-Filter (Alle, PRs, Merges, Commits, Issues, CI & Deploys),
+  Suche, Quellen-/Status-Filter, Zurücksetzen
+- **Verbrauch:** Tokens, Cache-Quote, Tools, Sessions, Kosten, Modell-Anteile
+- Live-Updates via Supabase Realtime, Realtime-Insert ohne Deckel
 
 ## Architektur
 

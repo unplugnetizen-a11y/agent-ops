@@ -44,41 +44,200 @@
           <button type="button" data-range="7d" class="is-active" aria-pressed="true">7 Tage</button>
           <button type="button" data-range="all" aria-pressed="false">Alles</button>
         </div>
+        <select id="repoFilter" class="repo-select" aria-label="Repository">
+          <option value="all">Alle Repos</option>
+        </select>
         <button class="refresh" id="refresh" type="button" title="Neu laden" aria-label="Neu laden">↻</button>
       </div>
     </section>
 
     <section class="kpis" aria-label="Kennzahlen">
       <article class="kpi">
-        <span class="kpi-label">Events</span>
+        <div class="kpi-head">
+          <span class="kpi-label">Events</span>
+          <span class="trend" id="kpiTotalTrend"></span>
+        </div>
         <strong id="kpiTotal">–</strong>
         <span class="kpi-sub" id="kpiTotalSub">im Zeitraum</span>
       </article>
-      <article class="kpi">
-        <span class="kpi-label">Commits</span>
+      <button type="button" class="kpi kpi-action" data-kind="commits" title="Klick filtert die Timeline auf Commits">
+        <span class="kpi-head">
+          <span class="kpi-label">Commits <span class="kpi-jump" aria-hidden="true">↳</span></span>
+          <span class="trend" id="kpiCommitsTrend"></span>
+        </span>
         <strong id="kpiCommits">–</strong>
         <span class="kpi-sub" id="kpiCommitsSub">–</span>
-      </article>
-      <article class="kpi">
-        <span class="kpi-label">PRs gemergt</span>
+      </button>
+      <button type="button" class="kpi kpi-action" data-kind="merges" title="Klick filtert die Timeline auf gemergte PRs">
+        <span class="kpi-head">
+          <span class="kpi-label">PRs gemergt <span class="kpi-jump" aria-hidden="true">↳</span></span>
+          <span class="trend" id="kpiPrsTrend"></span>
+        </span>
         <strong id="kpiPrs">–</strong>
         <span class="kpi-sub" id="kpiPrsSub">–</span>
-      </article>
-      <article class="kpi">
-        <span class="kpi-label">CI-Erfolgsquote</span>
+      </button>
+      <button type="button" class="kpi kpi-action" data-kind="ci" title="Klick filtert die Timeline auf CI-Läufe und Deploys">
+        <span class="kpi-head">
+          <span class="kpi-label">CI-Erfolgsquote <span class="kpi-jump" aria-hidden="true">↳</span></span>
+          <span class="trend" id="kpiCiTrend"></span>
+        </span>
         <strong id="kpiCi">–</strong>
         <span class="kpi-sub" id="kpiCiSub">–</span>
-      </article>
+      </button>
       <article class="kpi">
-        <span class="kpi-label">Aktive Repos</span>
+        <div class="kpi-head">
+          <span class="kpi-label">Aktive Repos</span>
+        </div>
         <strong id="kpiRepos">–</strong>
         <span class="kpi-sub" id="kpiReposSub">verschiedene Repositories</span>
       </article>
       <article class="kpi">
-        <span class="kpi-label">Letztes Event</span>
+        <div class="kpi-head">
+          <span class="kpi-label">Letztes Event</span>
+        </div>
         <strong id="kpiLast">–</strong>
         <span class="kpi-sub" id="kpiLastSub">–</span>
       </article>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="activityTitle">
+      <div class="panel-head chart-head">
+        <div>
+          <h2 id="activityTitle">Aktivität</h2>
+          <span class="muted" id="chartRange">letzte 7 Tage</span>
+        </div>
+        <div class="legend" id="chartLegend" aria-hidden="true"></div>
+      </div>
+      <div class="chart" id="chart" role="img" aria-label="Events pro Zeitabschnitt"></div>
+      <p class="chart-summary muted" id="chartSummary"></p>
+    </section>
+
+    <div class="insights-grid">
+      <div class="insights-col">
+        <section class="panel flow-panel" aria-labelledby="flowTitle">
+          <div class="panel-head">
+            <h2 id="flowTitle">PRs &amp; Issues</h2>
+            <span class="muted">Fluss im Zeitraum</span>
+          </div>
+
+          <div class="flow-block">
+            <div class="flow-head">
+              <h3>Pull Requests</h3>
+              <span class="flow-head-right">
+                <span class="trend" id="prRateTrend"></span>
+                <span class="flow-rate" id="prRate">–</span>
+              </span>
+            </div>
+            <div class="meter" aria-hidden="true"><span class="meter-fill meter-prs" id="prMeter"></span></div>
+            <p class="flow-caption" id="prCaption">–</p>
+            <dl class="flow-stats">
+              <div><dt>Geöffnet</dt><dd id="prOpened">–</dd></div>
+              <div><dt>Gemergt</dt><dd id="prMerged">–</dd></div>
+              <div><dt>Noch offen</dt><dd id="prOpen">–</dd></div>
+              <div>
+                <dt title="Zeit von Öffnen bis Merge">Median <span class="trend" id="prMedianTrend"></span></dt>
+                <dd id="prMedian">–</dd>
+              </div>
+            </dl>
+            <p class="flow-extra" id="prExtra">–</p>
+          </div>
+
+          <div class="flow-block">
+            <div class="flow-head">
+              <h3>Issues</h3>
+              <span class="flow-head-right">
+                <span class="flow-rate" id="issueRate">–</span>
+              </span>
+            </div>
+            <div class="meter" aria-hidden="true"><span class="meter-fill meter-issues" id="issueMeter"></span></div>
+            <p class="flow-caption" id="issueCaption">–</p>
+            <dl class="flow-stats">
+              <div><dt>Geöffnet</dt><dd id="issueOpened">–</dd></div>
+              <div><dt>Geschlossen</dt><dd id="issueClosed">–</dd></div>
+              <div><dt>Noch offen</dt><dd id="issueOpen">–</dd></div>
+              <div><dt>Gelöst</dt><dd id="issueResolved">–</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="panel merges-panel" aria-labelledby="mergesTitle">
+          <div class="panel-head">
+            <h2 id="mergesTitle">Letzte Merges</h2>
+            <span class="muted" id="mergesCaption">–</span>
+          </div>
+          <div class="merges" id="merges"></div>
+        </section>
+      </div>
+
+      <div class="insights-col">
+        <section class="panel heat-panel" aria-labelledby="heatTitle">
+          <div class="panel-head">
+            <h2 id="heatTitle">Wann passiert's?</h2>
+            <span class="muted">Wochentag × Tageszeit</span>
+          </div>
+          <div class="heatmap" id="heatmap" role="img" aria-label="Aktivität nach Wochentag und Tageszeit"></div>
+          <p class="chart-summary muted" id="heatSummary"></p>
+        </section>
+
+        <section class="panel ci-panel" aria-labelledby="ciTitle">
+          <div class="panel-head">
+            <h2 id="ciTitle">CI &amp; Deploys</h2>
+            <span class="muted" id="ciCaption">–</span>
+          </div>
+          <div class="ci-summary" id="ciSummary"></div>
+          <div class="workflows" id="workflows"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="typeTitle">
+          <div class="panel-head">
+            <h2 id="typeTitle">Nach Typ</h2>
+            <span class="muted">Anteil an Events</span>
+          </div>
+          <div class="breakdown" id="breakdown"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="reposTitle">
+      <div class="panel-head">
+        <h2 id="reposTitle">Repositories</h2>
+        <span class="muted">Klick filtert das ganze Dashboard</span>
+      </div>
+      <div class="repos" id="repos"></div>
+    </section>
+
+    <section class="panel" id="timelinePanel" aria-labelledby="timelineTitle">
+      <div class="panel-head timeline-head">
+        <div class="timeline-title">
+          <h2 id="timelineTitle">Timeline</h2>
+          <span class="muted" id="timelineCount">lade …</span>
+        </div>
+        <div class="filters">
+          <input type="search" id="searchFilter" placeholder="Suchen (Titel, Repo, #Nr.)" aria-label="Events durchsuchen" autocomplete="off" />
+          <select id="sourceFilter" aria-label="Quelle">
+            <option value="all">Alle Quellen</option>
+            <option value="github">GitHub</option>
+            <option value="agent">Agent</option>
+            <option value="deploy">Deploy</option>
+            <option value="system">System</option>
+          </select>
+          <select id="statusFilter" aria-label="Status">
+            <option value="all">Alle Status</option>
+            <option value="ok">OK</option>
+            <option value="running">Läuft</option>
+            <option value="failed">Fehlgeschlagen</option>
+            <option value="info">Info</option>
+          </select>
+          <button type="button" class="filter-reset" id="filterReset" hidden>Zurücksetzen</button>
+        </div>
+      </div>
+      <div class="kind-chips" id="kindChips" role="group" aria-label="Event-Typ"></div>
+
+      <div class="timeline" id="timeline" aria-live="polite"></div>
+      <div class="empty" id="empty" hidden>
+        <p>Keine Events für diese Auswahl.</p>
+        <p class="muted">Passe Zeitraum, Repo, Suche oder Filter an.</p>
+      </div>
     </section>
 
     <section class="panel usage-panel" aria-labelledby="usageTitle">
@@ -116,111 +275,9 @@
       <div class="models" id="models" aria-label="Modelle"></div>
     </section>
 
-    <section class="panel chart-panel" aria-labelledby="activityTitle">
-      <div class="panel-head chart-head">
-        <div>
-          <h2 id="activityTitle">Aktivität</h2>
-          <span class="muted" id="chartRange">letzte 7 Tage</span>
-        </div>
-        <div class="legend" id="chartLegend" aria-hidden="true"></div>
-      </div>
-      <div class="chart" id="chart" role="img" aria-label="Events pro Zeitabschnitt"></div>
-      <p class="chart-summary muted" id="chartSummary"></p>
-    </section>
-
-    <div class="insights-grid">
-      <section class="panel flow-panel" aria-labelledby="flowTitle">
-        <div class="panel-head">
-          <h2 id="flowTitle">PRs &amp; Issues</h2>
-          <span class="muted">Fluss im Zeitraum</span>
-        </div>
-
-        <div class="flow-block">
-          <div class="flow-head">
-            <h3>Pull Requests</h3>
-            <span class="flow-rate" id="prRate">–</span>
-          </div>
-          <div class="meter" aria-hidden="true"><span class="meter-fill meter-prs" id="prMeter"></span></div>
-          <p class="flow-caption" id="prCaption">–</p>
-          <dl class="flow-stats">
-            <div><dt>Geöffnet</dt><dd id="prOpened">–</dd></div>
-            <div><dt>Gemergt</dt><dd id="prMerged">–</dd></div>
-            <div><dt>Noch offen</dt><dd id="prOpen">–</dd></div>
-            <div><dt>Median Merge</dt><dd id="prMedian">–</dd></div>
-          </dl>
-        </div>
-
-        <div class="flow-block">
-          <div class="flow-head">
-            <h3>Issues</h3>
-            <span class="flow-rate" id="issueRate">–</span>
-          </div>
-          <div class="meter" aria-hidden="true"><span class="meter-fill meter-issues" id="issueMeter"></span></div>
-          <p class="flow-caption" id="issueCaption">–</p>
-          <dl class="flow-stats">
-            <div><dt>Geöffnet</dt><dd id="issueOpened">–</dd></div>
-            <div><dt>Geschlossen</dt><dd id="issueClosed">–</dd></div>
-            <div><dt>Noch offen</dt><dd id="issueOpen">–</dd></div>
-            <div><dt>Gelöst</dt><dd id="issueResolved">–</dd></div>
-          </dl>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="typeTitle">
-        <div class="panel-head">
-          <h2 id="typeTitle">Nach Typ</h2>
-          <span class="muted">Anteil an Events</span>
-        </div>
-        <div class="breakdown" id="breakdown"></div>
-      </section>
-    </div>
-
-    <section class="panel" aria-labelledby="reposTitle">
-      <div class="panel-head">
-        <h2 id="reposTitle">Repositories</h2>
-        <span class="muted">Klick filtert die Timeline</span>
-      </div>
-      <div class="repos" id="repos"></div>
-    </section>
-
-    <section class="panel" aria-labelledby="timelineTitle">
-      <div class="panel-head timeline-head">
-        <div class="timeline-title">
-          <h2 id="timelineTitle">Timeline</h2>
-          <span class="muted" id="timelineCount">–</span>
-        </div>
-        <div class="filters">
-          <input type="search" id="searchFilter" placeholder="Suchen …" aria-label="Events durchsuchen" autocomplete="off" />
-          <select id="repoFilter" aria-label="Repository">
-            <option value="all">Alle Repos</option>
-          </select>
-          <select id="sourceFilter" aria-label="Quelle">
-            <option value="all">Alle Quellen</option>
-            <option value="github">GitHub</option>
-            <option value="agent">Agent</option>
-            <option value="deploy">Deploy</option>
-            <option value="system">System</option>
-          </select>
-          <select id="statusFilter" aria-label="Status">
-            <option value="all">Alle Status</option>
-            <option value="ok">OK</option>
-            <option value="running">Läuft</option>
-            <option value="failed">Fehlgeschlagen</option>
-            <option value="info">Info</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="timeline" id="timeline" aria-live="polite"></div>
-      <div class="empty" id="empty" hidden>
-        <p>Keine Events für diese Auswahl.</p>
-        <p class="muted">Passe Zeitraum, Suche oder Filter an.</p>
-      </div>
-    </section>
-
     <footer class="footer">
       <span>Agent Ops · <a href="https://github.com/unplugnetizen-a11y/agent-ops" id="repoLink">Quellcode</a></span>
-      <span class="muted">Supabase · Netlify · GitHub Actions</span>
+      <span class="muted">Supabase · GitHub Pages · GitHub Actions</span>
     </footer>
   </main>
 
