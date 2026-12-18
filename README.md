@@ -6,11 +6,14 @@ Ein kleines, ehrliches Cockpit für Agenten-Arbeit: **Sessions, Commits, Pull Re
 
 ## Was es zeigt
 
-- Timeline aller Agenten-Events (GitHub, Agent, Deploy, System)
-- KPIs: Events, Erfolgsquote, aktive Repos, letztes Event
-- 7-Tage-Aktivität (ok vs. fehlgeschlagen)
-- Live-Updates via Supabase Realtime
-- Filter nach Quelle, Status und Zeitraum
+- Timeline **aller** Events (paginiert geladen, kein 300er-Limit), tagesweise gruppiert
+- KPIs: Events, Commits, gemergte PRs, CI-Erfolgsquote, aktive Repos, letztes Event
+- Aktivitäts-Chart je Zeitraum (24 h stündlich, 7 Tage täglich, gesamt täglich/wöchentlich),
+  gestapelt nach Commits, PRs, Issues, CI & Deploys
+- PR- & Issue-Fluss: geöffnet/gemergt/offen, Merge-Quote, Median-Merge-Dauer
+- Breakdown nach Typ und Repository (Klick auf ein Repo filtert die Timeline)
+- Verbrauch: Tokens, Cache-Quote, Tools, Sessions, Kosten, Modell-Anteile
+- Live-Updates via Supabase Realtime, Suche + Filter nach Repo, Quelle, Status, Zeitraum
 
 ## Architektur
 
@@ -128,4 +131,5 @@ Für die Ingestion zusätzlich als GitHub-Secrets:
 
 - Dashboard ist öffentlich lesbar (RLS `select true`); keine Auth im MVP.
 - GitHub-Ingestion liest öffentliche Events; private Repo-Aktivität erscheint nur, wenn sie öffentlich ist.
-- Keine Kosten-/Token-Metriken im MVP.
+- GitHub liefert bei PullRequestEvents in der Events-API keinen Titel und keine HTML-URL –
+  `ingest-github.mjs` lädt die PR-Details deshalb pro PR nach (ein API-Call pro PR und Lauf).
