@@ -1,6 +1,6 @@
 # Agent Ops
 
-Ein kleines, ehrliches Cockpit für Agenten-Arbeit: **Sessions, Commits, Pull Requests, Deployments** – live aus Supabase, gehostet auf Netlify.
+Ein kleines, ehrliches Cockpit für Agenten-Arbeit: **Sessions, Commits, Pull Requests, Deployments** – live aus Supabase, gehostet auf Netlify (mit GitHub-Pages-Fallback).
 
 ![Status](https://img.shields.io/badge/status-MVP-c6ff5e)
 
@@ -108,8 +108,15 @@ GitHub Free diese Regeln erlaubt.
 
 ## Deployment
 
-Ein Merge auf `main` löst automatisch den Workflow **Deploy** aus:
-`npm run build` erzeugt `dist/`, danach deployt die Netlify CLI nach Production.
+Ein Merge auf `main` deployt automatisch über zwei Wege:
+
+- **Netlify** (Workflow **Deploy**): `npm run build` erzeugt `dist/`, danach deployt die Netlify CLI nach Production.
+  -> https://agent-ops-62d20a.netlify.app/
+  Hinweis: Ist das Netlify-Credit-Kontingent aufgebraucht, blockiert Netlify neue Deploys
+  (`Account credit usage exceeded`). Dann bleibt der letzte Netlify-Stand stehen, bis Credits
+  ergänzt sind.
+- **GitHub Pages** (Workflow **Deploy Pages**, Fallback): deployt `dist/` nach
+  https://unplugnetizen-a11y.github.io/agent-ops/ und funktioniert unabhängig vom Netlify-Kontingent.
 
 Benötigte GitHub-Secrets:
 
